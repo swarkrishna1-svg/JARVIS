@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Voice Assistant</title>
+    <!-- Tailwind CSS CDN for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the app */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light gray background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 16px;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .conversation-log {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            background-color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .message {
+            padding: 12px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            background-color: #d1e7ff; /* Light blue */
+            align-self: flex-end;
+            text-align: right;
+        }
+
+        .assistant-message {
+            background-color: #e0f7e9; /* Light green */
+            align-self: flex-start;
+        }
+
+        /* Basic animation for the "Listening" status */
+        .listening-dot {
+            animation: pulse 1.5s infinite ease-in-out;
+            display: inline-block;
+            margin-left: 4px;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <div class="container">
+        <!-- Title and description -->
+        <h1 class="text-3xl font-bold text-center text-gray-800">Jarvis</h1>
+        <p class="text-center text-gray-600">Your web-based AI assistant. Click the microphone button and start talking!</p>
+
+        <!-- Conversation log -->
+        <div id="conversation-log" class="conversation-log">
+            <!-- Messages will be added here dynamically -->
+        </div>
+
+        <!-- Microphone button and status display -->
+        <div class="flex flex-col items-center gap-4">
+            <button id="microphone-button" class="w-16 h-16 bg-blue-500 hover:bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg transition duration-300 transform active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3M12 18.75h.008v.008H12zM12 18.75v-7.5" />
+                </svg>
+            </button>
+            <p id="status-message" class="text-lg text-gray-700">Click to start.</p>
+        </div>
+    </div>
+
+    <script>
+        // Check for Web Speech API browser compatibility
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const SpeechSynthesis = window.speechSynthesis;
+
+        if (!SpeechRecognition || !SpeechSynthesis) {
+            alert('Your browser does not support the Web Speech API. Please try a modern browser like Chrome or Edge.');
+        }
+
+        // Get references to HTML elements
+        const conversationLog = document.getElementById('conversation-log');
+        const microphoneButton = document.getElementById('microphone-button');
+        const statusMessage = document.getElementById('status-message');
+
+        // Initialize Speech Recognition
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-US'; // Set the language
+        recognition.interimResults = false; // Get final results only
+        recognition.continuous = false; // Stop after each phrase
+
+        let isListening = false;
+
+        // Function to add a message to the conversation log
+        function addMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message');
+            messageDiv.textContent = text;
+            if (sender === 'user') {
+                messageDiv.classList.add('user-message');
+            } else {
+                messageDiv.classList.add('assistant-message');
+            }
+            conversationLog.appendChild(messageDiv);
+            // Scroll to the bottom of the log
+            conversationLog.scrollTop = conversationLog.scrollHeight;
+        }
+
+        // Function to make the assistant speak
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            SpeechSynthesis.speak(utterance);
+        }
+
+        // Function to handle the recognized speech
+        recognition.onresult = (event) => {
+            const result = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
+            addMessage(result, 'user');
+
+            let assistantResponse = "I'm sorry, I don't understand that command. Can you try saying something like 'What is the time?' or 'Tell me a joke'?";
+
+            // Simple command processing based on keywords
+            if (result.includes("hello") || result.includes("hi")) {
+                assistantResponse = "Hello there! How can I help you today?";
+            } else if (result.includes("what is the time")) {
+                const now = new Date();
+                assistantResponse = `The current time is ${now.toLocaleTimeString()}.`;
+            } else if (result.includes("what is the date")) {
+                const now = new Date();
+                assistantResponse = `Today's date is ${now.toLocaleDateString()}.`;
+            } else if (result.includes("tell me a joke")) {
+                const jokes = [
+                    "Why don't scientists trust atoms? Because they make up everything!",
+                    "I told my wife she was drawing her eyebrows too high. She looked surprised.",
+                    "What do you call a fish with no eyes? Fsh!"
+                ];
+                assistantResponse = jokes[Math.floor(Math.random() * jokes.length)];
+            } else if (result.includes("your name")) {
+                assistantResponse = "I do not have a name, I am a simple web assistant.";
+            }
+
+            addMessage(assistantResponse, 'assistant');
+            speak(assistantResponse);
+        };
+
+        // Event handler for when recognition ends
+        recognition.onend = () => {
+            isListening = false;
+            microphoneButton.classList.remove('bg-red-500');
+            microphoneButton.classList.add('bg-blue-500');
+            statusMessage.innerHTML = 'Click to start.';
+        };
+
+        // Event handler for errors
+        recognition.onerror = (event) => {
+            console.error('Speech recognition error:', event.error);
+            statusMessage.innerHTML = `Error: ${event.error}. Click to start.`;
+            isListening = false;
+            microphoneButton.classList.remove('bg-red-500');
+            microphoneButton.classList.add('bg-blue-500');
+        };
+
+        // Event listener for the microphone button
+        microphoneButton.addEventListener('click', () => {
+            if (isListening) {
+                recognition.stop();
+            } else {
+                recognition.start();
+                isListening = true;
+                microphoneButton.classList.remove('bg-blue-500');
+                microphoneButton.classList.add('bg-red-500');
+                statusMessage.innerHTML = 'Listening<span class="listening-dot">...</span>';
+            }
+        });
+    </script>
+</body>
+</html>
